@@ -61,11 +61,23 @@ powershell -ExecutionPolicy Bypass -File tools\windows\run_tester.ps1 `
   -From 2026.10.20 -To 2026.10.25
 ```
 
+To run a genetic parameter search and maximize tester P&L:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\run_tester.ps1 `
+  -From 2026.11.16 -To 2026.11.22 -Optimize
+```
+
 The tester writes:
 
 - `logs\tester_latest.log` for EA and agent output.
 - `logs\tester.ini` for the exact run configuration.
 - `logs\sessions_tester_report.htm` plus report charts.
+- `logs\optimization_latest.csv` for optimization passes, best first.
+
+The baseline optimization set varies only entry-noise threshold, reversal bar
+count, reversal ATR distance, and trail distance. These are deliberate
+staying-power controls; stop, sizing, and risk protections remain fixed.
 
 ## Operating notes
 

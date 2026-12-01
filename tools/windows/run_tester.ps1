@@ -5,7 +5,8 @@ param(
     [string]$To = "",
     [int]$Model = 4,
     [int]$Deposit = 50000,
-    [int]$TimeoutMinutes = 30
+    [int]$TimeoutMinutes = 30,
+    [switch]$Optimize
 )
 
 $ProjectRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -62,7 +63,7 @@ ExpertParameters=Sessions.set
 Symbol=$Symbol
 Period=$Period
 Model=$Model
-Optimization=0
+Optimization=$([int][bool]$Optimize * 2)
 OptimizationCriterion=0
 FromDate=$From
 ToDate=$To
@@ -118,6 +119,35 @@ Get-ChildItem "C:\MT5_Tester" -Filter "$ReportName*" -File -ErrorAction Silently
 $lines = $text -split "`r?`n"
 $report = Get-ChildItem $LogDir -Filter "$ReportName.htm" -ErrorAction SilentlyContinue |
     Select-Object -First 1
+
+if ($Optimize) {
+    $xmlFile = Join-Path $LogDir "$ReportName.xml"
+    if (-not (Test-Path $xmlFile)) {
+        Write-Host "No optimization results found."
+        exit 1
+    }
+    [xml]$optimization = Get-Content $xmlFile -Raw
+    $rows = @($optimization.Workbook.Worksheet.Table.Row)
+    $headers = @($rows[0].Cell | ForEach-Object { $_.Data.'#text' })
+    $results = foreach ($row in $rows | Select-Object -Skip 1) {
+        $result = [ordered]@{}
+        for ($index = 0; $index -lt $headers.Count; $index++) {
+            $result[$headers[$index]] = $row.Cell[$index].Data.'#text'
+        }
+        [pscustomobject]$result
+    }
+    $csvFile = Join-Path $LogDir "optimization_latest.csv"
+    $results | Export-Csv $csvFile -NoTypeInformation
+    Write-Host ""
+    Write-Host "=== Optimization: $(@($results).Count) passes, best first ==="
+    $results | Select-Object -First 10 |
+        Format-Table -AutoSize |
+        Out-String -Width 260 |
+        Write-Host
+    Write-Host "Results: logs\optimization_latest.csv"
+    exit 0
+}
+
 Write-Host ""
 Write-Host "=== Tester summary ==="
 Write-Host ("Log lines: {0} | ENTRY: {1} | EXIT: {2} | BLOCK: {3} | ERROR: {4}" -f
