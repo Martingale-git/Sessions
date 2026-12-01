@@ -68,6 +68,14 @@ powershell -ExecutionPolicy Bypass -File tools\windows\run_tester.ps1 `
   -From 2026.11.16 -To 2026.11.22 -Optimize
 ```
 
+Run an out-of-sample check with the selected staying-power profile:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\run_tester.ps1 `
+  -From 2026.11.23 -To 2026.11.29 `
+  -Set tools\tester\Sessions-staying.set
+```
+
 The tester writes:
 
 - `logs\tester_latest.log` for EA and agent output.
@@ -135,3 +143,45 @@ whether the entry noise threshold is too small, the reversal confirmation is
 too fast, and the two closed-bar criterion re-enters in normal M1 noise too
 often. Compare controlled parameter changes one at a time rather than
 optimizing all inputs simultaneously.
+
+## One-week staying-power optimization
+
+Genetic search over 2026.11.16 through 2026.11.22, every tick based on real
+ticks:
+
+| Parameter | Current | Best weekly pass |
+| --- | ---: | ---: |
+| EntryNoiseAtrFraction | 0.05 | 0.65 |
+| ReversalBars | 2 | 3 |
+| ReversalAtrFraction | 0.25 | 0.25 |
+| TrailAtrFraction | 0.50 | 1.00 |
+
+Best result: **-$103.65 net P&L**, 66 trades, profit factor 0.94, expected
+payoff -$1.57, equity drawdown 1.89%, and Sharpe ratio -3.80. This is an
+improvement toward breakeven, but no profitable pass was found in 125 genetic
+results. Do not promote these values to defaults from an in-sample week alone.
+
+Some initial passes were rejected because the experimental reversal bar range
+could exceed fixed aligned-reversal thresholds. The tester profile now keeps
+the experimental range valid. Validation must use a different calendar week
+before these values can be considered robust.
+
+### Out-of-sample rejection
+
+The best weekly parameters were checked on 2026.11.23 through 2026.11.29:
+
+| Metric | Result |
+| --- | ---: |
+| Net profit | -$580.82 |
+| Final balance | $49,419.18 |
+| Trades | 52 |
+| Profit factor | 0.67 |
+| Expected payoff | -$11.17 |
+| Maximum equity drawdown | 1.79% |
+| Recovery factor | -0.65 |
+| Sharpe ratio | -5.00 |
+
+The combination is therefore rejected and the original strategy defaults remain
+unchanged. Staying longer alone is not enough; the next research step should
+improve entry quality or reduce reversal re-entry cost rather than widening
+exits again.

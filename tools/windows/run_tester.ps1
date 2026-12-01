@@ -6,6 +6,7 @@ param(
     [int]$Model = 4,
     [int]$Deposit = 50000,
     [int]$TimeoutMinutes = 30,
+    [string]$Set = "",
     [switch]$Optimize
 )
 
@@ -14,7 +15,11 @@ $LogDir = Join-Path $ProjectRoot "logs"
 $Terminal = "C:\MT5_Tester\terminal64.exe"
 $TesterDir = "C:\MT5_Tester\Tester"
 $Ini = Join-Path $LogDir "tester.ini"
-$Set = Join-Path $ProjectRoot "tools\tester\Sessions.set"
+if ($Set -eq "") {
+    $Set = Join-Path $ProjectRoot "tools\tester\Sessions.set"
+} elseif (-not [System.IO.Path]::IsPathRooted($Set)) {
+    $Set = Join-Path $ProjectRoot $Set
+}
 $ReportName = "sessions_tester_report"
 $ExpertLink = "C:\MT5_Tester\MQL5\Experts\Sessions"
 

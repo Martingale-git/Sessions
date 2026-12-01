@@ -1,0 +1,36 @@
+; Out-of-sample profile from the Nov 16-22 staying-power search.
+; All risk and sizing protections match the baseline profile.
+TradeSymbol1=BTCUSD
+TradeSymbol2=ETHUSD
+TradeSymbol3=NAS100
+TradeSymbol4=GDX.US
+EntryDelayMinutes=5
+EntryWindowMinutes=2
+MinimumMinutesBeforeSessionClose=10
+TopInstruments=3
+MinHistorySessions=10
+BrokerGmtOffsetHours=99
+SessionAtrPeriod=5
+EntryNoiseAtrFraction=0.65
+MaxTradesPerSymbolPerSession=2
+ReentryDelayMinutes=5
+ReversalBars=3
+ReversalAtrFraction=0.25
+Aligned24hReversalBars=3
+Aligned24hReversalAtrFraction=0.50
+Aligned7DReversalBars=4
+Aligned7DReversalAtrFraction=0.75
+TrailAtrFraction=1.00
+MagicNumber=20261201
+RiskPerTradeUSD=50.0
+InitialStopAtr=1.10
+ImmediateCostLimitUSD=10.0
+MarginCapPercent=50.0
+MaxDailyLossPercent=5.0
+MaxDrawdownPercent=50.0
+MaxTickAgeSeconds=300
+DeviationPoints=20
+MachineGunSeconds=60
+FridayCloseMinutes=20.0
+SpreadExitMultiple=2.5
+UseBrokerStop=true
