@@ -8,19 +8,22 @@ It does not include or load Pepper modules at runtime.
 1. Track Tokyo, London, New York, and Sydney as non-overlapping GMT sessions.
 2. At five minutes after a session opens, normalize each instrument's live M1
    session ATR by its median from the last 30 complete matching sessions.
-3. Enter the top three eligible instruments in the direction of the current
+3. At the configured entry minute, require the session move to exceed its
+   historical same-direction percentile. The percentile starts disabled (`0`)
+   for backward compatibility.
+4. Enter the top three eligible instruments in the direction of the current
    session percentage change.
-4. Close on a confirmed momentum reversal:
+5. Close on a confirmed momentum reversal:
    - default: two closed M1 bars against the position plus 0.25 ATR retracement;
    - 24-hour aligned: three bars plus 0.50 ATR;
    - 24-hour and 7-day aligned: four bars plus 0.75 ATR.
-5. After a reversal close, wait five minutes before a possible re-entry. Re-entry
+6. After a reversal close, wait five minutes before a possible re-entry. Re-entry
    requires at least ten minutes left in the session and is capped at two trades
    per symbol per session.
-6. Use the 60th percentile of the last 30 complete same-session high-low ranges
+7. Use the 60th percentile of the last 30 complete same-session high-low ranges
    as the extension benchmark. Reaching it activates an ATR trail; it does not
    impose a fixed take-profit.
-7. Close at session end or the Friday flat deadline.
+8. Close at session end or the Friday flat deadline.
 
 ## Risk controls
 
@@ -31,6 +34,15 @@ It does not include or load Pepper modules at runtime.
 - Daily-loss block and equity drawdown shutdown.
 - Stale-feed, machine-gun, one-position-per-symbol, and end-of-session controls.
 - Close-only exits still execute after entries are blocked.
+
+## Statistical entry gate
+
+For every complete historical matching session, Sessions records the absolute
+move after the configured entry delay, separated into positive and negative
+samples. The current move must be at least the selected percentile of the
+same-direction history. A value of `0` disables the gate; `60`, for example,
+requires an entry-time move larger than 60% of comparable historical moves.
+If either direction has too few samples, that direction fails closed.
 
 ## Compilation
 
@@ -83,9 +95,9 @@ The tester writes:
 - `logs\sessions_tester_report.htm` plus report charts.
 - `logs\optimization_latest.csv` for optimization passes, best first.
 
-The baseline optimization set varies only entry-noise threshold, reversal bar
-count, reversal ATR distance, and trail distance. These are deliberate
-staying-power controls; stop, sizing, and risk protections remain fixed.
+The current optimization set varies entry delay, entry-noise threshold,
+statistical entry-move percentile, and reversal distance. Stop, sizing, and
+risk protections remain fixed.
 
 ## Operating notes
 
@@ -185,3 +197,37 @@ The combination is therefore rejected and the original strategy defaults remain
 unchanged. Staying longer alone is not enough; the next research step should
 improve entry quality or reduce reversal re-entry cost rather than widening
 exits again.
+
+## Delayed statistical-entry experiment
+
+The explicit 10-minute / 60th-percentile proposal was tested on
+2026.11.16 through 2026.11.22 and lost $549.70 across 42 trades
+(profit factor 0.51).
+
+A 123-pass search then found profitable in-sample timing results. The best pass
+used a 15-minute entry delay and 0.65 ATR noise threshold, but did not use the
+statistical percentile:
+
+| Metric | Best overall | Best with percentile gate |
+| --- | ---: | ---: |
+| Delay | 15 minutes | 15 minutes |
+| Momentum percentile | 0 (off) | 20th |
+| Reversal ATR | 0.50 | 0.25 |
+| Net profit | $472.09 | $409.77 |
+| Profit factor | 1.40 | 1.43 |
+| Trades | 46 | 40 |
+| Equity drawdown | 0.82% | 0.77% |
+
+Neither profile validated on the next week, 2026.11.23 through 2026.11.29:
+
+| Metric | Ungated 15-minute | 20th-percentile gate |
+| --- | ---: | ---: |
+| Net profit | -$618.78 | -$299.01 |
+| Profit factor | 0.61 | 0.76 |
+| Trades | 56 | 48 |
+| Equity drawdown | 2.18% | 1.64% |
+
+The percentile gate cut the out-of-sample loss by roughly half, but neither
+profile is promotable. Defaults remain unchanged. The next controlled test
+should focus on tightening the significance gate while reducing re-entry
+frequency, rather than treating 15 minutes alone as an established edge.

@@ -12,6 +12,7 @@ MinHistorySessions=10
 BrokerGmtOffsetHours=99
 SessionAtrPeriod=5
 EntryNoiseAtrFraction=0.65
+EntryMomentumPercentile=0.0
 MaxTradesPerSymbolPerSession=2
 ReentryDelayMinutes=5
 ReversalBars=3

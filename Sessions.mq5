@@ -21,6 +21,7 @@ input int    MinHistorySessions = 10;
 input int    BrokerGmtOffsetHours = 99;
 input int    SessionAtrPeriod = 5;
 input double EntryNoiseAtrFraction = 0.05;
+input double EntryMomentumPercentile = 0.0;
 input int    MaxTradesPerSymbolPerSession = 2;
 input int    ReentryDelayMinutes = 5;
 
@@ -249,8 +250,9 @@ bool OpenPosition(int index, SSessionSnapshot &snapshot, int direction) {
     States[index].trades++;
     States[index].lastOrderTime = TimeTradeServer();
     States[index].reentryAt = 0;
-    PrintFormat("[SESSIONS][ENTRY] %s %s vol %.2f | change %.3f%% | ATR score %.2f | range60 %.3f%% | 24h %.3f%% | 7D %.3f%%",
+    PrintFormat("[SESSIONS][ENTRY] %s %s vol %.2f | change %.3f%% / threshold %.3f%% | ATR score %.2f | range60 %.3f%% | 24h %.3f%% | 7D %.3f%%",
                 symbol, DirectionName(direction), volume, snapshot.changePct,
+                snapshot.entryMoveThresholdPct,
                 snapshot.atrScore, snapshot.expectedRangePct,
                 snapshot.rolling24Pct, snapshot.rolling7DPct);
     return true;
@@ -437,6 +439,8 @@ void Process() {
         if(snapshot.end - now <= MinimumMinutesBeforeSessionClose * 60) continue;
         double noise = snapshot.liveAtrPct * EntryNoiseAtrFraction;
         if(MathAbs(snapshot.changePct) < noise) continue;
+        if(MathAbs(snapshot.changePct) + 0.0000001 <
+           snapshot.entryMoveThresholdPct) continue;
         int n = ArraySize(candidates);
         ArrayResize(candidates, n + 1);
         candidates[n] = snapshot;
@@ -482,6 +486,7 @@ int OnInit() {
        MinimumMinutesBeforeSessionClose < 1 ||
        TopInstruments < 1 || TopInstruments > 4 ||
        MinHistorySessions < 5 || SessionAtrPeriod < 3 ||
+       EntryMomentumPercentile < 0.0 || EntryMomentumPercentile > 100.0 ||
        ReversalBars < 1 || Aligned24hReversalBars < ReversalBars ||
        Aligned7DReversalBars < Aligned24hReversalBars ||
        InitialStopAtr <= 0.0 || TrailAtrFraction <= 0.0 ||

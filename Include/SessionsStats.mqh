@@ -24,6 +24,8 @@ struct SSessionSnapshot {
     double   liveAtrPct;
     double   atrBaselinePct;
     double   atrScore;
+    double   entryMovePct;
+    double   entryMoveThresholdPct;
     double   expectedRangePct;
     double   rolling24Pct;
     double   rolling7DPct;
@@ -35,8 +37,12 @@ struct SSessionStatSlot {
     datetime lastBuild;
     int      rangeCount[SESSION_COUNT];
     int      atrCount[SESSION_COUNT];
+    int      positiveEntryCount[SESSION_COUNT];
+    int      negativeEntryCount[SESSION_COUNT];
     double   ranges[SESSION_COUNT * SESSION_SAMPLES];
     double   atrs[SESSION_COUNT * SESSION_SAMPLES];
+    double   positiveEntryMoves[SESSION_COUNT * SESSION_SAMPLES];
+    double   negativeEntryMoves[SESSION_COUNT * SESSION_SAMPLES];
     double   rangeP60[SESSION_COUNT];
     double   atrMedian[SESSION_COUNT];
     int      validSessions[SESSION_COUNT];
@@ -58,6 +64,8 @@ private:
         for(int s = 0; s < SESSION_COUNT; s++) {
             m_slots[n].rangeCount[s] = 0;
             m_slots[n].atrCount[s] = 0;
+            m_slots[n].positiveEntryCount[s] = 0;
+            m_slots[n].negativeEntryCount[s] = 0;
             m_slots[n].rangeP60[s] = 0.0;
             m_slots[n].atrMedian[s] = 0.0;
             m_slots[n].validSessions[s] = 0;
@@ -170,6 +178,8 @@ private:
         for(int s = 0; s < SESSION_COUNT; s++) {
             slot.rangeCount[s] = 0;
             slot.atrCount[s] = 0;
+            slot.positiveEntryCount[s] = 0;
+            slot.negativeEntryCount[s] = 0;
             slot.rangeP60[s] = 0.0;
             slot.atrMedian[s] = 0.0;
             slot.validSessions[s] = 0;
@@ -220,6 +230,26 @@ private:
                 slot.ranges[session * SESSION_SAMPLES + slot.rangeCount[session]] = rangePct;
                 slot.rangeCount[session]++;
                 slot.validSessions[session]++;
+
+                int entryBar = EntryDelayMinutes - 1;
+                if(entryBar >= 0 && entryBar < expectedBars) {
+                    double entryMove =
+                        (rates[first + entryBar].close - rates[first].open) /
+                        rates[first].open * 100.0;
+                    if(entryMove > 0.0 &&
+                       slot.positiveEntryCount[session] < SESSION_SAMPLES) {
+                        int position = session * SESSION_SAMPLES +
+                                       slot.positiveEntryCount[session];
+                        slot.positiveEntryMoves[position] = entryMove;
+                        slot.positiveEntryCount[session]++;
+                    } else if(entryMove < 0.0 &&
+                              slot.negativeEntryCount[session] < SESSION_SAMPLES) {
+                        int position = session * SESSION_SAMPLES +
+                                       slot.negativeEntryCount[session];
+                        slot.negativeEntryMoves[position] = -entryMove;
+                        slot.negativeEntryCount[session]++;
+                    }
+                }
 
                 int atrBars = MathMin(SessionAtrPeriod, expectedBars);
                 if(atrBars < 1) continue;
@@ -345,6 +375,26 @@ public:
                 snapshot.open = opening[0].open;
                 snapshot.price = price;
                 snapshot.changePct = (price - opening[0].open) / opening[0].open * 100.0;
+                snapshot.entryMovePct = snapshot.changePct;
+                double entryValues[];
+                int sideCount = snapshot.changePct >= 0.0
+                              ? m_slots[index].positiveEntryCount[session]
+                              : m_slots[index].negativeEntryCount[session];
+                ArrayResize(entryValues, sideCount);
+                for(int i = 0; i < sideCount; i++) {
+                    int position = session * SESSION_SAMPLES + i;
+                    entryValues[i] = snapshot.changePct >= 0.0
+                                   ? m_slots[index].positiveEntryMoves[position]
+                                   : m_slots[index].negativeEntryMoves[position];
+                }
+                snapshot.entryMoveThresholdPct =
+                    EntryMomentumPercentile > 0.0
+                    ? Percentile(entryValues, sideCount, EntryMomentumPercentile)
+                    : 0.0;
+                if(EntryMomentumPercentile > 0.0 &&
+                   (sideCount < MinHistorySessions ||
+                    snapshot.entryMoveThresholdPct <= 0.0))
+                    return false;
                 snapshot.liveAtr = atr;
                 snapshot.liveAtrPct = atr / price * 100.0;
                 snapshot.atrBaselinePct = m_slots[index].atrMedian[session];
