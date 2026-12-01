@@ -1,0 +1,125 @@
+# Sessions EA
+
+Independent MQL5 Expert Advisor for trading the strongest live session moves.
+It does not include or load Pepper modules at runtime.
+
+## Strategy
+
+1. Track Tokyo, London, New York, and Sydney as non-overlapping GMT sessions.
+2. At five minutes after a session opens, normalize each instrument's live M1
+   session ATR by its median from the last 30 complete matching sessions.
+3. Enter the top three eligible instruments in the direction of the current
+   session percentage change.
+4. Close on a confirmed momentum reversal:
+   - default: two closed M1 bars against the position plus 0.25 ATR retracement;
+   - 24-hour aligned: three bars plus 0.50 ATR;
+   - 24-hour and 7-day aligned: four bars plus 0.75 ATR.
+5. After a reversal close, wait five minutes before a possible re-entry. Re-entry
+   requires at least ten minutes left in the session and is capped at two trades
+   per symbol per session.
+6. Use the 60th percentile of the last 30 complete same-session high-low ranges
+   as the extension benchmark. Reaching it activates an ATR trail; it does not
+   impose a fixed take-profit.
+7. Close at session end or the Friday flat deadline.
+
+## Risk controls
+
+- Risk-based lot sizing targeting the configured USD loss at the ATR stop.
+- Broker stop-loss on entry when enabled.
+- Spread-cost cap and minimum 3:1 expected session move to spread-cost ratio.
+- Projected margin cap.
+- Daily-loss block and equity drawdown shutdown.
+- Stale-feed, machine-gun, one-position-per-symbol, and end-of-session controls.
+- Close-only exits still execute after entries are blocked.
+
+## Compilation
+
+From this project directory:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\compile.ps1
+```
+
+The script writes the MetaEditor result to `logs\compile_latest.log`.
+
+## Strategy Tester
+
+Run the baseline backtest from this project directory:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\run_tester.ps1
+```
+
+The default run uses the previous calendar month, `BTCUSD` M1 as the tester
+chart, every tick based on real ticks, and a USD 50,000 deposit. Sessions still
+selects quotes and history for all four configured symbols.
+
+For a focused range:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\run_tester.ps1 `
+  -From 2026.10.20 -To 2026.10.25
+```
+
+The tester writes:
+
+- `logs\tester_latest.log` for EA and agent output.
+- `logs\tester.ini` for the exact run configuration.
+- `logs\sessions_tester_report.htm` plus report charts.
+
+## Operating notes
+
+- Start with the tester, then use the same `.set` profile on a demo account.
+- `SessionAtrScore` is deliberately dimensionless: live session ATR percentage
+  divided by historical same-session ATR percentage. This prevents price scale
+  from deciding the ranking.
+- Reversals are close signals. A reversal is not a same-tick reverse order.
+- A trade aligned with the 24-hour move receives more room. Alignment with both
+  24-hour and seven-day moves receives the most room.
+- The expected session range is an activation threshold for a trail, not a
+  fixed profit cap.
+- Historical data failures, absent symbol schedules, invalid broker properties,
+  or insufficient session samples block that symbol rather than substituting a
+  default.
+
+## Test interpretation
+
+Judge a run by net profit, profit factor, maximum balance/equity drawdown,
+trade count, spread-cost rejections, stop quality, and whether reversals or
+session-close exits dominate. A profitable run with too few trades is not
+enough evidence to raise risk or enable live trading.
+
+## Baseline test: November 2026
+
+Run on 2026.11.01 through 2026.11.30, BTCUSD M1, every tick based on real
+ticks, USD 50,000 deposit:
+
+| Metric | Result |
+| --- | ---: |
+| History quality | 100% real ticks |
+| Trades | 238 |
+| Win rate | 27.31% |
+| Short win rate | 30.09% |
+| Long win rate | 24.80% |
+| Net profit | -$3,195.11 |
+| Final balance | $46,804.89 |
+| Gross profit / loss | $3,639.12 / -$6,834.23 |
+| Profit factor | 0.53 |
+| Expected payoff | -$13.42 |
+| Maximum drawdown | 6.39% |
+| Recovery factor | -1.00 |
+| Sharpe ratio | -5.00 |
+
+This is a valid infrastructure test, not a viable baseline strategy. The
+EA-managed exit log contained 69 early reversal exits, 25 24-hour-aligned
+exits, 20 24-hour-and-7-day-aligned exits, and 19 spread-expansion exits.
+There were no logged ATR-stop or session-close closes because broker-side
+stops account for stop exits and completed trades did not reach session close
+in this period. A substantial portion of attempted entries was blocked by
+the intended USD spread-cost discipline.
+
+Do not infer live readiness from this run. The first research questions are
+whether the entry noise threshold is too small, the reversal confirmation is
+too fast, and the two closed-bar criterion re-enters in normal M1 noise too
+often. Compare controlled parameter changes one at a time rather than
+optimizing all inputs simultaneously.
